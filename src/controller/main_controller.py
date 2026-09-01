@@ -363,7 +363,6 @@ class MainController(QObject):
         self.model.appSetting.set("dual_comic_layout", layout)
         self.view.left_widget.setDualComicLayout(layout)
         self.view.right_widget.app_setting_tab.dualComicLayoutChangedDisplay(layout)
-        SIGNAL_BUS.settingChange.dualComicLayout.emit(layout)
 
     def changeLang(self, langName: str) -> None:
         lang_file = self.model.runningStore.get("translation_files", {}).get(langName)

@@ -214,12 +214,14 @@ class ComicListView(QWidget):
             self.comic_path_button.setText(TR.COMIC_LIST_VIEW["選擇漫畫資料夾路徑"]())
         # 排序方式選項
         sort_index = self.comic_list_sort.currentIndex()
-        self.comic_list_sort.clear()
-        self.comic_list_sort.addItems([
-            TR.COMIC_LIST_VIEW["手動"](),
-            TR.COMIC_LIST_VIEW["檔名"](),
-            TR.COMIC_LIST_VIEW["集數"](),
-        ])
-        self.setSortType(sort_index)
+        # 重建時阻斷 currentIndexChanged，避免觸發排序信號
+        with QSignalBlocker(self.comic_list_sort):
+            self.comic_list_sort.clear()
+            self.comic_list_sort.addItems([
+                TR.COMIC_LIST_VIEW["手動"](),
+                TR.COMIC_LIST_VIEW["檔名"](),
+                TR.COMIC_LIST_VIEW["集數"](),
+            ])
+            self.comic_list_sort.setCurrentIndex(sort_index)
         # 顯示資訊
         self.changeInfoLabel()

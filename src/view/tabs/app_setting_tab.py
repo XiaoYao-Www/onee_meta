@@ -227,10 +227,12 @@ class AppSettingTab(QWidget):
         # 雙列表佈局
         layout_index = self.dual_comic_layout_combo.currentIndex()
         self.dual_comic_layout_label.setText(TR.APP_SETTING_TAB["雙列表佈局："]())
-        self.dual_comic_layout_combo.clear()
-        self.dual_comic_layout_combo.addItems([
-            TR.APP_SETTING_TAB["關閉"](),
-            TR.APP_SETTING_TAB["左右並排"](),
-            TR.APP_SETTING_TAB["上下垂直"](),
-        ])
-        self.dual_comic_layout_combo.setCurrentIndex(layout_index)
+        # 重建時阻斷 currentIndexChanged，避免把 -1/0 寫入設定
+        with QSignalBlocker(self.dual_comic_layout_combo):
+            self.dual_comic_layout_combo.clear()
+            self.dual_comic_layout_combo.addItems([
+                TR.APP_SETTING_TAB["關閉"](),
+                TR.APP_SETTING_TAB["左右並排"](),
+                TR.APP_SETTING_TAB["上下垂直"](),
+            ])
+            self.dual_comic_layout_combo.setCurrentIndex(layout_index)
