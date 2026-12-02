@@ -1,5 +1,9 @@
 # Onee Meta 漫畫元數據編輯器
 
+> **v0.2.0 的 Windows 桌面版已改用 Rust + GPUI。** 執行 `cargo run` 啟動新版本；可攜的 ComicInfo 核心位於 `src-rust/`，Windows 外殼位於 `src-rust/windows.rs`。Linux 與 Android 的平台層已預留於 `src-rust/platform.rs`。
+
+舊有 PySide6 程式碼暫時保留，作為進階功能遷移期間的行為對照。完整遷移規劃請見 [RUST_REFACTOR.md](RUST_REFACTOR.md)。
+
 ## 簡單介紹
 Onee Meta 是一款專為整理本地漫畫收藏而設計的桌面應用程式。它能夠讀取並編輯漫畫資料夾中的 `ComicInfo.xml` 元數據文件。透過直觀的圖形介面與強大的批次處理功能，讓使用者能快速統一漫畫的標題、作者、標籤等資訊，是管理大量同人誌或商業漫畫的得力助手。
 
