@@ -5,38 +5,42 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-$installer = Join-Path $env:TEMP "calibre-portable-installer-$Version.exe"
-$url = "https://download.calibre-ebook.com/$Version/calibre-portable-installer-$Version.exe"
+$msi = Join-Path $env:TEMP "calibre-64bit-$Version.msi"
+$url = "https://download.calibre-ebook.com/$Version/calibre-64bit-$Version.msi"
 
-if (-not (Test-Path $installer)) {
-    Write-Host "Downloading Calibre Portable $Version..."
-    Invoke-WebRequest -Uri $url -OutFile $installer -UseBasicParsing
+if (-not (Test-Path $msi)) {
+    Write-Host "Downloading Calibre $Version MSI..."
+    Invoke-WebRequest -Uri $url -OutFile $msi -UseBasicParsing
+}
+
+# The MSI is the reliable silent path on a headless Windows runner.  The
+# portable installer is a GUI program and can leave an invisible installer
+# window waiting, which would block a release job indefinitely.
+Write-Host "Installing Calibre silently..."
+$install = Start-Process -FilePath "msiexec.exe" `
+    -ArgumentList @("/i", "`"$msi`"", "/qn", "/norestart") `
+    -Wait -PassThru
+if ($install.ExitCode -ne 0 -and $install.ExitCode -ne 3010) {
+    throw "msiexec failed with exit code $($install.ExitCode)"
+}
+
+$source = Join-Path $env:ProgramFiles "Calibre2"
+$customize = Join-Path $source "calibre-customize.exe"
+if (-not (Test-Path $customize)) {
+    throw "Calibre MSI did not install to $source"
 }
 
 $destinationPath = [System.IO.Path]::GetFullPath((Join-Path (Get-Location) $Destination))
-New-Item -ItemType Directory -Path $destinationPath -Force | Out-Null
-Write-Host "Installing Calibre Portable to $destinationPath"
+$calibrePath = Join-Path $destinationPath "Calibre"
+if (Test-Path $calibrePath) {
+    Remove-Item $calibrePath -Recurse -Force
+}
+New-Item -ItemType Directory -Path $calibrePath -Force | Out-Null
+Copy-Item (Join-Path $source "*") $calibrePath -Recurse -Force
+New-Item -ItemType Directory -Path (Join-Path $destinationPath "Calibre Settings") -Force | Out-Null
 
-# The portable installer is a GUI application.  Passing the destination makes
-# it install without prompting, but it can leave a Calibre window open, so we
-# poll for the finished runtime instead of waiting for the installer process.
-$process = Start-Process -FilePath $installer -ArgumentList @("`"$destinationPath`"") -PassThru
-$customize = Join-Path $destinationPath "Calibre\calibre-customize.exe"
-$deadline = (Get-Date).AddMinutes(10)
-while (-not (Test-Path $customize) -and (Get-Date) -lt $deadline) {
-    Start-Sleep -Seconds 5
+$copied = Join-Path $calibrePath "calibre-customize.exe"
+if (-not (Test-Path $copied)) {
+    throw "Calibre copy did not produce $copied"
 }
-if (-not (Test-Path $customize)) {
-    if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
-    throw "Calibre Portable installation did not produce $customize within 10 minutes"
-}
-Start-Sleep -Seconds 5
-if (-not $process.HasExited) {
-    Stop-Process -Id $process.Id -Force
-}
-Get-Process calibre,calibre-debug -ErrorAction SilentlyContinue | Stop-Process -Force
-
-if (-not (Test-Path $customize)) {
-    throw "Calibre Portable installation did not produce $customize"
-}
-Write-Host "Calibre Portable ready: $customize"
+Write-Host "Calibre Portable ready: $copied"
