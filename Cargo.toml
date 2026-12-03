@@ -1,8 +1,8 @@
 [package]
 name = "onee-meta"
-version = "0.2.0"
+version = "2.0.0"
 edition = "2024"
-description = "A cross-platform ComicInfo.xml editor, currently implemented for Windows."
+description = "A cross-platform ComicInfo.xml editor with a GPUI Windows front end."
 license = "GPL-3.0-only"
 
 [lib]
@@ -14,9 +14,16 @@ path = "src-rust/main.rs"
 
 [dependencies]
 anyhow = "1.0"
+chrono = "0.4"
 quick-xml = { version = "0.38", features = ["serialize"] }
 serde = { version = "1.0", features = ["derive"] }
+serde_json = "1"
+unicode-segmentation = "1"
 walkdir = "2.5"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+tempfile = "3"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 gpui = { version = "0.2.2", default-features = false, features = ["windows-manifest"] }

@@ -209,3 +209,10 @@ __marimo__/
 # 
 dev/build
 dev/test
+
+# Rust release packaging and bundled Calibre runtime
+dist/
+vendor/Calibre Portable/
+vendor/*.exe
+target/input.log
+target/tab.log
