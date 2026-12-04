@@ -1067,6 +1067,43 @@ impl OneeMetaApp {
             }
             return;
         }
+        if self.dialog.is_none() && (key == "down" || key == "up") {
+            let visible = self.library.visible_ids();
+            if !visible.is_empty() {
+                let current = visible
+                    .iter()
+                    .position(|id| self.library.selected.contains(id));
+                let next = if key == "down" {
+                    current.map(|index| (index + 1).min(visible.len() - 1)).unwrap_or(0)
+                } else {
+                    current.map(|index| index.saturating_sub(1)).unwrap_or(0)
+                };
+                if self.dirty() {
+                    self.dialog = Some(Dialog::Discard {
+                        pending: SelectionAction::Select(visible[next].clone()),
+                    });
+                } else {
+                    self.library.select_only(visible[next].clone());
+                    self.after_selection(cx);
+                }
+                cx.notify();
+            }
+            return;
+        }
+        if control {
+            if let Some(index) = key
+                .parse::<usize>()
+                .ok()
+                .and_then(|value| value.checked_sub(1))
+            {
+                let max = SECTIONS.len() + 1;
+                if index <= max {
+                    self.active_section = index;
+                    cx.notify();
+                }
+                return;
+            }
+        }
         if key == "enter" && self.dialog.is_none() {
             self.open_reader(cx);
         }

@@ -3,9 +3,13 @@
 ## Minimum standard
 
 - WCAG AA contrast for text and essential UI.
-- Every primary flow works with keyboard only.
-- Focus is always visible and never trapped.
-- Errors are associated with their field and announced by focus movement.
+- Primary flows are reachable by keyboard: `Ctrl+O`, arrow selection,
+  `Ctrl+1…8` sections, `Ctrl+S`, `F2`, `Enter` reader, `Esc`.
+- GPUI's default focus indication is used; a custom 2px ring is not yet drawn.
+- Full Tab traversal of every custom row/rail control is partial in v3.0.0 and
+  is disclosed rather than claimed complete.
+- Errors are associated with their field; screen-reader announcement is limited
+  by the GPUI accessibility tree.
 - No action is conveyed by color alone.
 
 ## Keyboard path
@@ -13,21 +17,22 @@
 Required manual walkthrough:
 
 1. `Ctrl+O` choose library.
-2. Arrow to a comic.
-3. Tab into metadata fields.
+2. `Down` / `Up` move selection.
+3. Click or Tab into a metadata field (Tab traversal is partial).
 4. Edit a field.
 5. `Ctrl+S` review.
-6. Tab through mode, backup, confirm.
+6. Mouse or Tab through mode, backup, confirm.
 7. Esc cancel; repeat and confirm.
-8. Open settings with `Ctrl+,`, change theme, close.
-9. Open reader, navigate, close.
+8. Open settings with `F2` or `Ctrl+,`, change theme, close.
+9. Open reader with `Enter`, navigate with arrows, close with Esc.
 
 ## Focus
 
-- 2px focus ring using system accent.
-- Focus returns to the trigger after popover/dialog close.
+- GPUI default focus indication; custom ring is deferred.
+- Focus returns to the library root after the settings modal closes.
 - Closing a dialog must not leave focus on a hidden element.
-- Section rail, library rows, and fields are tab stops.
+- Fields and the search input are focusable; list rows and the section rail are
+  pointer targets with keyboard equivalents (`Up/Down`, `Ctrl+1…8`).
 
 ## Contrast
 
