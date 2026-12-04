@@ -1,5 +1,23 @@
 # Changelog
 
+## 3.0.0 — Redesigned Windows desktop experience
+
+- Replaced the tabbed dual-list shell with a single library pane, a stable-ID selection model, and a detail workspace with a section rail.
+- Added Review before write. The default mode updates `ComicInfo.xml` in place; folder/archive to CBZ conversion is explicit, warned, and separately acknowledged.
+- Added atomic archive/folder writes, in-memory undo, and optional `.onee-meta/backups` metadata snapshots.
+- Added a strict distinction between single-value editing, multi-book “keep original value”, and clear; untouched fields are never written.
+- Rebuilt the reader as a separate window with single, double, and scroll modes and lazy page extraction.
+- Added the v3 settings schema and migration: theme, density, last library, window state, sort, backup/confirm/conversion defaults, reader preferences, and unknown-key retention.
+- Added an in-window Settings modal (`F2` / `Ctrl+,`) covering appearance, language, write policy, file extensions, and Calibre path. A separate Settings child window is deferred because GPUI 0.2.2 rendered an empty surface.
+- Added canonical design documentation under `docs/design/` and six reviewed design skills under `.dsh/skills/`.
+- Removed coordinate-based hit testing and the old `windows.rs` monolith.
+
+### Known limitations
+
+- GPUI 0.2.2 does not expose a complete Windows accessibility tree; keyboard/focus support and limitations are documented in `docs/design/09-accessibility.md`.
+- The Calibre plugin manager UI from v2 is not yet restored; metadata search and native Calibre launch remain available.
+- Calibre portable runtime is not bundled in the release ZIP by default; `scripts/fetch-calibre.ps1` prepares it when needed.
+
 ## 2.0.0 — Rust / GPUI feature-equivalent Windows release
 
 - Rebuilt the Windows desktop application with Rust and GPUI while retaining the original PySide6 sources as the behavioural reference.

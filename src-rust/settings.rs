@@ -9,9 +9,75 @@ use std::{
     path::{Path, PathBuf},
 };
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ThemeMode {
+    #[default]
+    System,
+    Dark,
+    Light,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Density {
+    #[default]
+    Comfortable,
+    Compact,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SortKey {
+    #[default]
+    Manual,
+    Filename,
+    Issue,
+    DateAdded,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WindowSettings {
+    pub width: f32,
+    pub height: f32,
+    pub x: Option<f32>,
+    pub y: Option<f32>,
+    pub maximized: bool,
+}
+
+impl Default for WindowSettings {
+    fn default() -> Self {
+        Self {
+            width: 1280.0,
+            height: 840.0,
+            x: None,
+            y: None,
+            maximized: false,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ReaderPrefs {
+    pub mode: String,
+    pub zoom: String,
+}
+
+impl Default for ReaderPrefs {
+    fn default() -> Self {
+        Self {
+            mode: "single".into(),
+            zoom: "fit_width".into(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    pub version: u32,
     pub font_size: u32,
     pub lang: String,
     pub image_exts: Vec<String>,
@@ -21,6 +87,17 @@ pub struct Settings {
     /// Plugins explicitly enabled for metadata searches.  Empty means "all
     /// metadata plugins currently enabled in Calibre".
     pub selected_plugins: Vec<String>,
+    pub theme: ThemeMode,
+    pub density: Density,
+    pub last_library: Option<PathBuf>,
+    pub window: WindowSettings,
+    pub library_pane_width: f32,
+    pub sort: SortKey,
+    pub reduce_motion: bool,
+    pub confirm_before_write: bool,
+    pub backup_before_write: bool,
+    pub convert_on_save: bool,
+    pub reader: ReaderPrefs,
     /// Unknown keys from older or newer versions are retained on save.
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
@@ -29,6 +106,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            version: 3,
             font_size: 10,
             lang: String::new(),
             image_exts: vec![
@@ -43,6 +121,17 @@ impl Default for Settings {
             calibre_path: String::new(),
             dual_comic_layout: 0,
             selected_plugins: Vec::new(),
+            theme: ThemeMode::System,
+            density: Density::Comfortable,
+            last_library: None,
+            window: WindowSettings::default(),
+            library_pane_width: 368.0,
+            sort: SortKey::Manual,
+            reduce_motion: false,
+            confirm_before_write: true,
+            backup_before_write: true,
+            convert_on_save: false,
+            reader: ReaderPrefs::default(),
             extra: BTreeMap::new(),
         }
     }
@@ -102,7 +191,14 @@ pub fn load() -> Settings {
     if settings.font_size == 0 {
         settings.font_size = 10;
     }
+    settings.font_size = settings.font_size.clamp(8, 30);
     settings.dual_comic_layout = settings.dual_comic_layout.min(2);
+    settings.library_pane_width = settings.library_pane_width.clamp(300.0, 440.0);
+    settings.window.width = settings.window.width.max(1040.0);
+    settings.window.height = settings.window.height.max(680.0);
+    if settings.version < 3 {
+        settings.version = 3;
+    }
     settings
 }
 
@@ -116,8 +212,22 @@ pub fn save(settings: &Settings) -> Result<()> {
     let temp = path.with_extension("json.tmp");
     fs::write(&temp, format!("{json}\n"))
         .with_context(|| format!("cannot write {}", temp.display()))?;
-    fs::rename(&temp, &path)
-        .with_context(|| format!("cannot replace settings file {}", path.display()))?;
+    if !path.exists() {
+        fs::rename(&temp, &path)
+            .with_context(|| format!("cannot install settings file {}", path.display()))?;
+        return Ok(());
+    }
+    let backup = path.with_extension("json.bak");
+    let _ = fs::remove_file(&backup);
+    fs::rename(&path, &backup)
+        .with_context(|| format!("cannot stage settings file {}", path.display()))?;
+    if let Err(error) = fs::rename(&temp, &path) {
+        let _ = fs::rename(&backup, &path);
+        let _ = fs::remove_file(&temp);
+        return Err(error)
+            .with_context(|| format!("cannot replace settings file {}", path.display()));
+    }
+    let _ = fs::remove_file(&backup);
     Ok(())
 }
 

@@ -20,6 +20,12 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 pub const COMPRESSION_EXTENSIONS: &[&str] = &[".zip", ".cbz"];
 const COMIC_INFO_NAME: &str = "ComicInfo.xml";
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum WriteMode {
+    MetadataOnly,
+    ConvertToCbz,
+}
+
 #[derive(Clone, Debug)]
 pub struct WriteOutcome {
     pub comic_path: String,
@@ -65,6 +71,12 @@ pub fn scan_library(root: &Path, settings: &Settings, cache_dir: &Path) -> Resul
         .into_iter()
         .filter_map(Result::ok)
         .filter(|entry| entry.file_type().is_dir())
+        .filter(|entry| {
+            !entry
+                .path()
+                .components()
+                .any(|component| component.as_os_str() == ".onee-meta")
+        })
     {
         let path = candidate.path();
         let mut files = Vec::new();
@@ -384,9 +396,166 @@ pub fn write_comic_info(info: &ComicInfo) -> Result<Vec<u8>> {
     Ok(writer.into_inner())
 }
 
-/// Write metadata and convert the source into a `.cbz`, matching the original
-/// PySide6 behaviour (including replacing the source folder/file).
-pub fn write_comic(root: &Path, entry: &ComicEntry) -> Result<WriteOutcome> {
+/// Update metadata in place without changing the comic's container format.
+///
+/// Folders keep their `ComicInfo.xml`; `.zip` and `.cbz` files are rewritten
+/// with the same extension. This is the default v3 save behavior.
+pub fn write_metadata_in_place(root: &Path, entry: &ComicEntry) -> Result<WriteOutcome> {
+    if entry.full_path.is_dir() {
+        write_folder_metadata_in_place(root, entry)
+    } else if is_compressed(&entry.full_path) {
+        write_archive_metadata_in_place(root, entry)
+    } else {
+        Err(anyhow!(
+            "unsupported comic path {}",
+            entry.full_path.display()
+        ))
+    }
+}
+
+fn write_folder_metadata_in_place(root: &Path, entry: &ComicEntry) -> Result<WriteOutcome> {
+    let target = entry.full_path.join(COMIC_INFO_NAME);
+    let data = write_comic_info(&entry.metadata)?;
+    write_file_atomic(&target, &data)?;
+    Ok(WriteOutcome {
+        comic_path: relative_string(root, &entry.full_path),
+        full_path: entry.full_path.clone(),
+        comic_info_path: Some(COMIC_INFO_NAME.to_owned()),
+    })
+}
+
+fn write_archive_metadata_in_place(root: &Path, entry: &ComicEntry) -> Result<WriteOutcome> {
+    let source_path = &entry.full_path;
+    let parent = source_path
+        .parent()
+        .ok_or_else(|| anyhow!("comic archive has no parent"))?;
+    let file_name = source_path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("comic.cbz");
+    let temp = parent.join(format!(".{file_name}.onee-meta.tmp"));
+    let comic_info_name = entry
+        .comic_info_path
+        .clone()
+        .unwrap_or_else(|| COMIC_INFO_NAME.to_owned());
+
+    let result = (|| -> Result<()> {
+        let metadata = write_comic_info(&entry.metadata)?;
+        let file = File::create(&temp)?;
+        let mut output = ZipWriter::new(file);
+        let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+        output.start_file(&comic_info_name, options)?;
+        output.write_all(&metadata)?;
+
+        let source = File::open(source_path)?;
+        let mut archive = ZipArchive::new(source)?;
+        for index in 0..archive.len() {
+            let mut item = archive.by_index(index)?;
+            let name = item.name().to_owned();
+            if is_comic_info(&name) {
+                continue;
+            }
+            if item.is_dir() {
+                output.add_directory(name, options)?;
+            } else {
+                output.start_file(name, options)?;
+                std::io::copy(&mut item, &mut output)?;
+            }
+        }
+        output.finish()?;
+        replace_file(&temp, source_path)?;
+        Ok(())
+    })();
+    if let Err(error) = result {
+        let _ = fs::remove_file(&temp);
+        return Err(error);
+    }
+
+    Ok(WriteOutcome {
+        comic_path: relative_string(root, source_path),
+        full_path: source_path.clone(),
+        comic_info_path: Some(COMIC_INFO_NAME.to_owned()),
+    })
+}
+
+/// Save a copy of the old metadata before a write.  The backup lives under the
+/// library root so it survives an application restart.
+pub fn backup_metadata(root: &Path, entry: &ComicEntry) -> Result<PathBuf> {
+    let old = if entry.full_path.is_dir() {
+        let path = entry.full_path.join(COMIC_INFO_NAME);
+        if path.exists() {
+            fs::read(&path)?
+        } else {
+            write_comic_info(&ComicInfo::default())?
+        }
+    } else if let Some(name) = &entry.comic_info_path {
+        let file = File::open(&entry.full_path)?;
+        let mut archive = ZipArchive::new(file)?;
+        let mut data = Vec::new();
+        if let Ok(mut item) = archive.by_name(name) {
+            item.read_to_end(&mut data)?;
+        }
+        if data.is_empty() {
+            write_comic_info(&ComicInfo::default())?
+        } else {
+            data
+        }
+    } else {
+        write_comic_info(&ComicInfo::default())?
+    };
+
+    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
+    let dir = root
+        .join(".onee-meta")
+        .join("backups")
+        .join(stamp.to_string())
+        .join(&entry.id);
+    fs::create_dir_all(&dir)?;
+    let path = dir.join(COMIC_INFO_NAME);
+    fs::write(&path, old)?;
+    Ok(path)
+}
+
+fn write_file_atomic(target: &Path, data: &[u8]) -> Result<()> {
+    let file_name = target
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("ComicInfo.xml");
+    let temp = target.with_file_name(format!(".{file_name}.tmp"));
+    fs::write(&temp, data)?;
+    if let Err(error) = replace_file(&temp, target) {
+        let _ = fs::remove_file(&temp);
+        return Err(error);
+    }
+    Ok(())
+}
+
+fn replace_file(temp: &Path, target: &Path) -> Result<()> {
+    let file_name = target
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("onee-meta");
+    let backup = target.with_file_name(format!(".{file_name}.onee-meta.bak"));
+    let _ = fs::remove_file(&backup);
+    if target.exists() {
+        fs::rename(target, &backup)
+            .with_context(|| format!("cannot stage {}", target.display()))?;
+    }
+    match fs::rename(temp, target) {
+        Ok(()) => {
+            let _ = fs::remove_file(&backup);
+            Ok(())
+        }
+        Err(error) => {
+            let _ = fs::rename(&backup, target);
+            Err(error).with_context(|| format!("cannot replace {}", target.display()))
+        }
+    }
+}
+
+/// Explicitly convert a folder/archive into a `.cbz`. This is never the
+/// default metadata save path in v3.
+pub fn convert_to_cbz(root: &Path, entry: &ComicEntry) -> Result<WriteOutcome> {
     if entry.full_path.is_dir() {
         write_folder_as_cbz(root, entry)
     } else if is_compressed(&entry.full_path) {
@@ -397,6 +566,12 @@ pub fn write_comic(root: &Path, entry: &ComicEntry) -> Result<WriteOutcome> {
             entry.full_path.display()
         ))
     }
+}
+
+/// Legacy name retained for callers that still expect the old conversion
+/// behavior. New code should call [`convert_to_cbz`] explicitly.
+pub fn write_comic(root: &Path, entry: &ComicEntry) -> Result<WriteOutcome> {
+    convert_to_cbz(root, entry)
 }
 
 fn write_folder_as_cbz(root: &Path, entry: &ComicEntry) -> Result<WriteOutcome> {
@@ -662,6 +837,79 @@ mod tests {
                 .get("Title"),
             "Folder Comic"
         );
+    }
+
+    #[test]
+    fn in_place_folder_write_keeps_folder_and_backs_up() {
+        let root = tempdir();
+        let folder = root.path().join("comic");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("001.jpg"), b"page").unwrap();
+        let mut entry = ComicEntry {
+            id: "folder-id".into(),
+            comic_path: "comic".into(),
+            full_path: folder.clone(),
+            is_compressed: false,
+            comic_info_path: None,
+            metadata: ComicInfo::default(),
+            image_count: 1,
+            first_image: None,
+        };
+        entry.metadata.set("Title", "Before");
+        write_metadata_in_place(root.path(), &entry).unwrap();
+        let backup = backup_metadata(root.path(), &entry).unwrap();
+        assert!(backup.exists());
+        entry.metadata.set("Title", "After");
+        let outcome = write_metadata_in_place(root.path(), &entry).unwrap();
+        assert!(outcome.full_path.is_dir());
+        assert!(folder.exists());
+        assert_eq!(
+            read_comic_info(&folder.join("ComicInfo.xml"))
+                .unwrap()
+                .title(),
+            "After"
+        );
+    }
+
+    #[test]
+    fn in_place_archive_write_keeps_extension_and_entries() {
+        let root = tempdir();
+        let archive_path = root.path().join("book.zip");
+        {
+            let file = File::create(&archive_path).unwrap();
+            let mut zip = ZipWriter::new(file);
+            let options =
+                SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+            zip.start_file("001.jpg", options).unwrap();
+            zip.write_all(b"page").unwrap();
+            zip.start_file("ComicInfo.xml", options).unwrap();
+            zip.write_all(b"<ComicInfo><Title>Old</Title></ComicInfo>")
+                .unwrap();
+            zip.finish().unwrap();
+        }
+        let mut entry = ComicEntry {
+            id: "zip-id".into(),
+            comic_path: "book.zip".into(),
+            full_path: archive_path.clone(),
+            is_compressed: true,
+            comic_info_path: Some("ComicInfo.xml".into()),
+            metadata: ComicInfo::default(),
+            image_count: 1,
+            first_image: None,
+        };
+        entry.metadata.set("Title", "New");
+        write_metadata_in_place(root.path(), &entry).unwrap();
+        assert!(archive_path.exists());
+        assert!(archive_path.with_extension("cbz").exists() == false);
+        let file = File::open(&archive_path).unwrap();
+        let mut zip = ZipArchive::new(file).unwrap();
+        assert!(zip.by_name("001.jpg").is_ok());
+        let mut xml = String::new();
+        zip.by_name("ComicInfo.xml")
+            .unwrap()
+            .read_to_string(&mut xml)
+            .unwrap();
+        assert!(xml.contains("New"));
     }
 
     #[test]

@@ -1,4 +1,4 @@
-# Rust / GPUI migration (v2.0.0)
+# Rust / GPUI migration (v3.0.0)
 
 The Python/PySide6 application remains in the repository as the behavioural
 reference. The Rust application is the released Windows front end:
@@ -21,7 +21,12 @@ src-rust/
   calibre.rs      bundled/system Calibre, plugin lifecycle, metadata parsing
   platform.rs     PlatformServices boundary for Windows/Linux/Android
   main.rs         Windows entry point
-  windows.rs      GPUI shell
+  ui/
+    app.rs        library window, review dialog, settings modal
+    model.rs      selection, filtering, draft semantics (no GPUI)
+    theme.rs      canonical tokens
+    components.rs shared controls
+    reader.rs     separate reader window
   input.rs        GPUI text field with IME/clipboard support
 ```
 
@@ -36,12 +41,14 @@ providers through `PlatformServices`.
 | --- | --- |
 | Folder scan, folder/zip/cbz comics | `services::scan_library` |
 | ComicInfo.xml model and writer | `services::parse_comic_info` / `write_comic_info` |
-| Batch metadata editor | `windows.rs`, `fields.rs` |
+| Batch metadata editor | `ui/app.rs`, `ui/model.rs`, `fields.rs` |
+| Safe in-place metadata write | `services::write_metadata_in_place` |
+| Explicit CBZ conversion | `services::convert_to_cbz` |
 | Placeholder engine | `placeholder.rs` |
-| Folder/archive to CBZ write flow | `services::write_comic` |
+| Legacy folder/archive to CBZ write flow | `services::write_comic` (compatibility shim; v3 calls `convert_to_cbz` explicitly) |
 | First-page preview | scan cache + GPUI image element |
-| Single/double/scroll reader | `ReaderState` in `windows.rs` |
-| Dual list layouts | shared model rendered twice in `windows.rs` |
+| Single/double/scroll reader | `ui/reader.rs` (separate window) |
+| Dual list layouts | Removed in v3; one library pane + detail workspace is the designed replacement (ADR-0002). |
 | Settings and app_setting.json | `settings.rs` |
 | Qt translations | `translations.rs` + bundled `.ts` files |
 | Calibre metadata search | `calibre.rs` + `fetch-ebook-metadata` |

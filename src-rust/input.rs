@@ -69,6 +69,21 @@ impl TextInput {
         cx.notify();
     }
 
+    pub fn set_placeholder(
+        &mut self,
+        placeholder: impl Into<SharedString>,
+        cx: &mut Context<Self>,
+    ) {
+        self.placeholder = placeholder.into();
+        cx.notify();
+    }
+
+    pub fn set_text_color(&mut self, color: gpui::Hsla, cx: &mut Context<Self>) {
+        self.text_color = color;
+        self.placeholder_color = color.opacity(0.42);
+        cx.notify();
+    }
+
     fn emit_changed(&mut self, cx: &mut Context<Self>) {
         cx.emit(TextInputEvent::Changed(self.content.to_string()));
     }
