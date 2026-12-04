@@ -1074,7 +1074,9 @@ impl OneeMetaApp {
                     .iter()
                     .position(|id| self.library.selected.contains(id));
                 let next = if key == "down" {
-                    current.map(|index| (index + 1).min(visible.len() - 1)).unwrap_or(0)
+                    current
+                        .map(|index| (index + 1).min(visible.len() - 1))
+                        .unwrap_or(0)
                 } else {
                     current.map(|index| index.saturating_sub(1)).unwrap_or(0)
                 };
