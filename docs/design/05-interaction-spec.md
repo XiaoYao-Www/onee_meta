@@ -62,8 +62,8 @@
 - Search is explicit; no keystroke-triggered network calls.
 - Results are shown as cards with per-field checkboxes.
 - `套用選取欄位` applies only checked fields.
-- Plugin manager is a separate dialog with list, enable/disable, import,
-  remove, native settings.
+- v3.0.0 ships metadata search and native Calibre launch. The plugin-manager
+  dialog (list, enable/disable, import, remove) is deferred; see ADR-0012.
 - No result, no runtime, no plugins, and search error have distinct states.
 
 ## Reader
