@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.0.1 — Fix DPI content/viewport mismatch
+
+- Fixed the root layout dividing GPUI's already-logical viewport by the monitor scale factor again, which painted a 1280×840 window at 853×560 and left empty space at the right and bottom at 150% DPI.
+- The library, top bar, status bar, dialogs, and reader now use the viewport reported by GPUI without a second scaling step.
+- Added keyboard Up/Down selection and `Ctrl+1…8` section switching on the branch.
+- Updated accessibility documentation to disclose partial Tab traversal and missing custom focus ring.
+
 ## 3.0.0 — Redesigned Windows desktop experience
 
 - Replaced the tabbed dual-list shell with a single library pane, a stable-ID selection model, and a detail workspace with a section rail.

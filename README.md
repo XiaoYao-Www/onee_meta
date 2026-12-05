@@ -1,6 +1,6 @@
 # Onee Meta 漫畫元數據編輯器
 
-> **v3.0.0：Windows 桌面版重新設計為單一漫畫庫 + 詳細工作區。** 使用 Rust + GPUI，免安裝 ZIP 內含 `onee-meta.exe`、`assets/`，可一併附上可攜版 Calibre runtime。Linux 與 Android 的平台邊界保留於 `src-rust/platform.rs`。
+> **v3.0.1：修正 150% DPI 下內容與視窗邊界不一致；Windows 桌面版重新設計為單一漫畫庫 + 詳細工作區。** 使用 Rust + GPUI，免安裝 ZIP 內含 `onee-meta.exe`、`assets/`，可一併附上可攜版 Calibre runtime。Linux 與 Android 的平台邊界保留於 `src-rust/platform.rs`。
 
 PySide6 版本保留在 `src/` 作為行為對照；Rust 版本是正式發行應用。架構與遷移細節見 [RUST_REFACTOR.md](RUST_REFACTOR.md)。
 
@@ -29,7 +29,7 @@ Windows release 需要 MSVC、Windows SDK 與 `fxc.exe`（GPUI shader 編譯）�
 
 ```powershell
 ./scripts/fetch-calibre.ps1 -Version 9.19.0
-./scripts/package-windows.ps1 -Version 3.0.0
+./scripts/package-windows.ps1 -Version 3.0.1
 ```
 
 若不需要內附 Calibre，可跳過 `fetch-calibre.ps1`；應用程式仍可使用系統安裝或設定中指定的 Calibre。

@@ -2917,11 +2917,10 @@ impl OneeMetaApp {
             self.focus_initialized = true;
         }
         let viewport = window.viewport_size();
-        let scale = window.scale_factor().max(1.0);
         let width: f32 = viewport.width.into();
         let height: f32 = viewport.height.into();
-        self.window_width = width / scale;
-        self.window_height = height / scale;
+        self.window_width = width;
+        self.window_height = height;
 
         let mut root = div()
             .relative()
