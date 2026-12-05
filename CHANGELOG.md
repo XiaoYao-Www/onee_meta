@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.0.3 — Restore dual-list drag sorting
+
+- Restored the original dual-list workflow: Off, Left/Right, and Top/Bottom.
+  Both lists render the same stable-ID order with independent scrolling.
+- Dragging a row onto another row in either list moves the dragged selection
+  before the target; the footer drop zone moves it to the end.
+- Reordering switches to Manual sort, updates the manual order immediately, and
+  highlights the drop target.
+- Multi-row drag uses the current selection, matching the original workflow.
+- Added a reorder unit test covering move-before, move-to-end, and Manual sort
+  persistence.
+
 ## 3.0.2 — Multiline summaries and correct Review diffs
 
 - Summary, Notes and Review fields are now true multiline editors: Enter inserts

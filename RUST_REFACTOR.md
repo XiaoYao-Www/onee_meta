@@ -48,7 +48,7 @@ providers through `PlatformServices`.
 | Legacy folder/archive to CBZ write flow | `services::write_comic` (compatibility shim; v3 calls `convert_to_cbz` explicitly) |
 | First-page preview | scan cache + GPUI image element |
 | Single/double/scroll reader | `ui/reader.rs` (separate window) |
-| Dual list layouts | Removed in v3; one library pane + detail workspace is the designed replacement (ADR-0002). |
+| Dual list layouts | Two views of the same stable-ID order; off/left-right/top-bottom. Drag between either view reorders before the drop target, or to the end via the footer. |
 | Settings and app_setting.json | `settings.rs` |
 | Qt translations | `translations.rs` + bundled `.ts` files |
 | Calibre metadata search | `calibre.rs` + `fetch-ebook-metadata` |

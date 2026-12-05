@@ -87,6 +87,17 @@ in place and only converts when the user selects Convert in Review and
 acknowledges the destructive warning. This is a deliberate operation-logic
 change, not a missing feature.
 
+## ADR-0013 — Dual-list views are retained for drag sorting
+
+Status: accepted 2026-12-05.
+
+The earlier v3 information architecture replaced the second list with a single
+pane. That lost a real workflow: with two views of the same manual order, the
+user can keep one view at the top and another at the bottom and drag an item to
+the top without a long scroll. v3.0.3 restores Off/Left-Right/Top-Bottom dual
+views. Both views share the same stable-ID order and selection; drop before a
+row or onto the end zone.
+
 ## ADR-0012 — Calibre plugin manager is deferred
 
 Status: accepted for v3.0.0; follow-up required.

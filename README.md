@@ -1,6 +1,6 @@
 # Onee Meta 漫畫元數據編輯器
 
-> **v3.0.2：摘要改為真正多行編輯，Review 只列出實際變更欄位；Windows 桌面版重新設計為單一漫畫庫 + 詳細工作區。** 使用 Rust + GPUI，免安裝 ZIP 內含 `onee-meta.exe`、`assets/`，可一併附上可攜版 Calibre runtime。Linux 與 Android 的平台邊界保留於 `src-rust/platform.rs`。
+> **v3.0.3：恢復雙列表拖曳排序，摘要為真正多行編輯，Review 只列出實際變更欄位。** 使用 Rust + GPUI，免安裝 ZIP 內含 `onee-meta.exe`、`assets/`，可一併附上可攜版 Calibre runtime。Linux 與 Android 的平台邊界保留於 `src-rust/platform.rs`。
 
 PySide6 版本保留在 `src/` 作為行為對照；Rust 版本是正式發行應用。架構與遷移細節見 [RUST_REFACTOR.md](RUST_REFACTOR.md)。
 
@@ -14,6 +14,7 @@ PySide6 版本保留在 `src/` 作為行為對照；Rust 版本是正式發行�
 * **資料夾與壓縮漫畫**：掃描資料夾、`.zip`、`.cbz`；首頁預覽；寫入前可備份舊 `ComicInfo.xml`。
 * **內建閱讀器**：獨立視窗，單頁、雙頁、縱向連續滾動，支援鍵盤翻頁。
 * **單一漫畫庫 + 詳細工作區**：左側清單、右側章節導覽與編輯表單，選取以穩定 ID 保存。
+* **雙列表拖曳排序**：可切換關閉／左右／上下雙列表；兩個列表共享同一手動順序，拖到另一列表頂端即可快速移到最前，也可拖到「移至最後」區域。
 * **多語言**：讀取 `assets/translations/*.ts`，保留 `app_setting.json` 的 `lang` 設定。
 * **Calibre 整合**：可攜版 runtime 探索、metadata 外掛搜尋，以及開啟 Calibre 原生介面。
 * **設定相容**：沿用 `assets/app_setting.json` 的欄位與格式；v3 設定向後相容。
@@ -29,7 +30,7 @@ Windows release 需要 MSVC、Windows SDK 與 `fxc.exe`（GPUI shader 編譯）�
 
 ```powershell
 ./scripts/fetch-calibre.ps1 -Version 9.19.0
-./scripts/package-windows.ps1 -Version 3.0.2
+./scripts/package-windows.ps1 -Version 3.0.3
 ```
 
 若不需要內附 Calibre，可跳過 `fetch-calibre.ps1`；應用程式仍可使用系統安裝或設定中指定的 Calibre。

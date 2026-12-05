@@ -73,6 +73,31 @@ struct ReviewState {
     acknowledged: bool,
 }
 
+#[derive(Clone)]
+struct DragPayload {
+    ids: Vec<String>,
+    label: String,
+}
+
+struct DragPreview {
+    label: String,
+}
+
+impl Render for DragPreview {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .px(px(SPACE_3))
+            .py(px(SPACE_1))
+            .rounded(px(RADIUS_SM))
+            .bg(rgb(0x202126))
+            .border_1()
+            .border_color(rgb(0xC74335))
+            .text_sm()
+            .text_color(rgb(0xF1EEE7))
+            .child(self.label.clone())
+    }
+}
+
 #[derive(Clone, Debug)]
 enum SelectionAction {
     Select(String),
@@ -135,6 +160,8 @@ pub struct OneeMetaApp {
     last_undo: Option<Vec<(ComicId, ComicInfo)>>,
     syncing: bool,
     last_theme: Option<Theme>,
+    library_scroll: ScrollHandle,
+    library_scroll_2: ScrollHandle,
     form_scroll: ScrollHandle,
     calibre_scroll: ScrollHandle,
     window_width: f32,
@@ -269,6 +296,8 @@ impl OneeMetaApp {
             last_undo: None,
             syncing: false,
             last_theme: None,
+            library_scroll: ScrollHandle::new(),
+            library_scroll_2: ScrollHandle::new(),
             form_scroll: ScrollHandle::new(),
             calibre_scroll: ScrollHandle::new(),
             window_width: 1280.,
@@ -546,6 +575,29 @@ impl OneeMetaApp {
             }
             SelectionAction::Clear => !self.library.selected.is_empty(),
         }
+    }
+
+    fn move_dragged_before(&mut self, ids: &[String], target: &str, cx: &mut Context<Self>) {
+        if self.library.reorder_before(ids, target) {
+            self.finish_drag(cx);
+        }
+    }
+
+    fn move_dragged_to_end(&mut self, ids: &[String], cx: &mut Context<Self>) {
+        if self.library.reorder_to_end(ids) {
+            self.finish_drag(cx);
+        }
+    }
+
+    fn finish_drag(&mut self, cx: &mut Context<Self>) {
+        self.library.sort = SortKey::Manual;
+        self.settings.sort = SortKey::Manual;
+        let _ = settings::save(&self.settings);
+        self.status = StatusState {
+            text: "已更新手動排序".into(),
+            tone: StatusTone::Success,
+        };
+        cx.notify();
     }
 
     fn apply_selection(&mut self, action: SelectionAction, cx: &mut Context<Self>) {
@@ -1309,7 +1361,13 @@ impl OneeMetaApp {
             .into_any_element()
     }
 
-    fn render_library_row(&self, index: usize, id: &str, cx: &mut Context<Self>) -> AnyElement {
+    fn render_library_row(
+        &self,
+        list_id: &'static str,
+        index: usize,
+        id: &str,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let Some(comic) = self.library.comic(id) else {
             return div().into_any_element();
         };
@@ -1368,9 +1426,24 @@ impl OneeMetaApp {
                 .into_any_element()
         });
         let has_xml = comic.comic_info_path.is_some();
-        let row_id = id.to_owned();
+        let drag_target = id.to_owned();
+        let click_id = id.to_owned();
+        let drag_ids = if selected {
+            self.library.selected_ids()
+        } else {
+            vec![id.to_owned()]
+        };
+        let drag_label = if drag_ids.len() > 1 {
+            format!("移動 {} 本", drag_ids.len())
+        } else {
+            title.clone()
+        };
+        let payload = DragPayload {
+            ids: drag_ids,
+            label: drag_label,
+        };
         div()
-            .id(("library-row", index))
+            .id(gpui::ElementId::named_usize(list_id, index))
             .h(px(LIBRARY_ROW))
             .w_full()
             .flex()
@@ -1384,6 +1457,7 @@ impl OneeMetaApp {
                 rgb(theme.surface)
             })
             .hover(move |style| style.bg(rgb(theme.surface_hover)))
+            .drag_over::<DragPayload>(move |style, _, _, _| style.bg(rgb(theme.surface_pressed)))
             .child(div().w(px(2.)).h_full().bg(if selected {
                 rgb(theme.accent)
             } else {
@@ -1437,10 +1511,40 @@ impl OneeMetaApp {
                             .child(if has_xml { "XML" } else { "無 XML" }),
                     ),
             )
+            .on_drag(payload, |payload: &DragPayload, _, _, cx| {
+                cx.new(|_| DragPreview {
+                    label: payload.label.clone(),
+                })
+            })
+            .on_drop(cx.listener(move |this, payload: &DragPayload, _, cx| {
+                this.move_dragged_before(&payload.ids, &drag_target, cx)
+            }))
             .on_click(cx.listener(move |this, event, window, cx| {
-                this.on_row_click(&row_id, event, window, cx)
+                this.on_row_click(&click_id, event, window, cx)
             }))
             .into_any_element()
+    }
+
+    fn render_list(
+        &self,
+        list_id: &'static str,
+        ids: &[String],
+        _scroll: &ScrollHandle,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let ids = ids.to_vec();
+        uniform_list(
+            list_id,
+            ids.len(),
+            cx.processor(move |this, range: std::ops::Range<usize>, _window, cx| {
+                range
+                    .map(|index| this.render_library_row(list_id, index, &ids[index], cx))
+                    .collect::<Vec<_>>()
+            }),
+        )
+        .h_full()
+        .w_full()
+        .into_any_element()
     }
 
     fn render_library(&self, theme: &Theme, cx: &mut Context<Self>) -> AnyElement {
@@ -1467,19 +1571,51 @@ impl OneeMetaApp {
                 )
                 .into_any_element()
             }
+        } else if self.settings.dual_comic_layout == 0 {
+            div()
+                .flex_1()
+                .min_h(px(0.))
+                .flex()
+                .child(self.render_list("library-list-1", &visible, &self.library_scroll, cx))
+                .into_any_element()
         } else {
-            let ids = visible.clone();
-            uniform_list(
-                "library-list",
-                visible.len(),
-                cx.processor(move |this, range: std::ops::Range<usize>, _window, cx| {
-                    range
-                        .map(|index| this.render_library_row(index, &ids[index], cx))
-                        .collect::<Vec<_>>()
-                }),
-            )
-            .h_full()
-            .into_any_element()
+            let first = div()
+                .flex_1()
+                .min_h(px(0.))
+                .min_w(px(0.))
+                .flex()
+                .overflow_hidden()
+                .bg(rgb(theme.surface))
+                .child(self.render_list("library-list-1", &visible, &self.library_scroll, cx));
+            let second = div()
+                .flex_1()
+                .min_h(px(0.))
+                .min_w(px(0.))
+                .flex()
+                .overflow_hidden()
+                .bg(rgb(theme.surface))
+                .child(self.render_list("library-list-2", &visible, &self.library_scroll_2, cx));
+            let split = if self.settings.dual_comic_layout == 1 {
+                div()
+                    .flex_1()
+                    .min_h(px(0.))
+                    .flex()
+                    .gap(px(1.))
+                    .bg(rgb(theme.border))
+                    .child(first)
+                    .child(second)
+            } else {
+                div()
+                    .flex_1()
+                    .min_h(px(0.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(1.))
+                    .bg(rgb(theme.border))
+                    .child(first)
+                    .child(second)
+            };
+            split.into_any_element()
         };
 
         div()
@@ -1516,6 +1652,27 @@ impl OneeMetaApp {
                     ),
             )
             .child(list)
+            .child(
+                if self.settings.dual_comic_layout != 0 && !visible.is_empty() {
+                    div()
+                        .h(px(20.))
+                        .flex_none()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .border_t_1()
+                        .border_color(rgb(theme.border))
+                        .text_xs()
+                        .text_color(rgb(theme.text_faint))
+                        .child("拖到此處移至最後")
+                        .on_drop(cx.listener(|this, payload: &DragPayload, _, cx| {
+                            this.move_dragged_to_end(&payload.ids, cx)
+                        }))
+                        .into_any_element()
+                } else {
+                    div().h(px(0.)).into_any_element()
+                },
+            )
             .child(
                 div()
                     .h(px(32.))
@@ -2359,6 +2516,27 @@ impl OneeMetaApp {
                     cx.notify();
                 })),
             );
+        let mut dual = div().flex().gap(px(SPACE_2));
+        for (label, value) in [("關閉", 0u32), ("左右", 1), ("上下", 2)] {
+            let active = self.settings.dual_comic_layout == value;
+            dual = dual.child(
+                div()
+                    .id(("settings-dual", value))
+                    .px(px(SPACE_3))
+                    .py(px(SPACE_1))
+                    .rounded(px(RADIUS_SM))
+                    .cursor_pointer()
+                    .text_sm()
+                    .bg(rgb(if active { theme.accent } else { theme.surface }))
+                    .text_color(rgb(if active { 0xFFFFFF } else { theme.text_muted }))
+                    .child(label)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.settings.dual_comic_layout = value;
+                        let _ = settings::save(&this.settings);
+                        cx.notify();
+                    })),
+            );
+        }
         let mut toggles = div().flex().flex_col().gap(px(SPACE_1));
         for (id, label, value) in [
             (
@@ -2440,6 +2618,7 @@ impl OneeMetaApp {
             .child(self.row_with_label(theme, "主題", theme_row.into_any_element()))
             .child(self.row_with_label(theme, "語言", language_row.into_any_element()))
             .child(self.row_with_label(theme, "字體大小", font.into_any_element()))
+            .child(self.row_with_label(theme, "雙列表", dual.into_any_element()))
             .child(self.row_with_label(theme, "寫入", toggles.into_any_element()))
             .child(self.row_with_label(
                 theme,

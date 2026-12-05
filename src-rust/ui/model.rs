@@ -156,6 +156,43 @@ impl LibraryState {
         self.apply_sort();
     }
 
+    /// Move `ids` immediately before `target`, preserving the dragged order.
+    /// The new order becomes the manual order so a later Manual sort keeps it.
+    pub fn reorder_before(&mut self, ids: &[String], target: &str) -> bool {
+        if ids.is_empty() || ids.iter().any(|id| id == target) {
+            return false;
+        }
+        let mut moving = ids.to_vec();
+        moving.sort_by_key(|id| {
+            self.order
+                .iter()
+                .position(|item| item == id)
+                .unwrap_or(usize::MAX)
+        });
+        moving.dedup();
+        self.order.retain(|id| !moving.contains(id));
+        let Some(insert_at) = self.order.iter().position(|id| id == target) else {
+            return false;
+        };
+        for (offset, id) in moving.iter().enumerate() {
+            self.order.insert(insert_at + offset, id.clone());
+        }
+        self.original_order = self.order.clone();
+        true
+    }
+
+    pub fn reorder_to_end(&mut self, ids: &[String]) -> bool {
+        if ids.is_empty() {
+            return false;
+        }
+        let mut moving = ids.to_vec();
+        moving.dedup();
+        self.order.retain(|id| !moving.contains(id));
+        self.order.extend(moving);
+        self.original_order = self.order.clone();
+        true
+    }
+
     pub fn apply_sort(&mut self) {
         match self.sort {
             SortKey::Manual | SortKey::DateAdded => {
@@ -456,6 +493,26 @@ mod tests {
         assert_eq!(drafts.updates().len(), 1);
         drafts.clear("Genre");
         assert!(drafts.updates().contains_key("Genre"));
+    }
+
+    #[test]
+    fn drag_reorder_moves_before_target_and_keeps_manual_order() {
+        let mut library = LibraryState::default();
+        library.replace(
+            PathBuf::from("lib"),
+            vec![
+                comic("a", "A", "1"),
+                comic("b", "B", "2"),
+                comic("c", "C", "3"),
+                comic("d", "D", "4"),
+            ],
+        );
+        assert!(library.reorder_before(&["d".into()], "a"));
+        assert_eq!(library.order, vec!["d", "a", "b", "c"]);
+        library.set_sort(SortKey::Manual);
+        assert_eq!(library.order, vec!["d", "a", "b", "c"]);
+        assert!(library.reorder_to_end(&["d".into()]));
+        assert_eq!(library.order, vec!["a", "b", "c", "d"]);
     }
 
     #[test]

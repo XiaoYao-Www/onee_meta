@@ -21,7 +21,9 @@
 - Double-click: open Reader.
 - Right-click: context menu with Open reader, Reveal in Explorer, Convert to
   CBZ, Copy path.
-- Drag reorder only when sort is Manual; show an insertion line.
+- Drag reorder is available in either list. Dropping before a row inserts the
+  dragged set there; the footer drop zone appends it. Reordering switches the
+  sort to Manual and persists that choice.
 - Dropping files onto the window imports them as a library scan source only
   after a confirmation.
 

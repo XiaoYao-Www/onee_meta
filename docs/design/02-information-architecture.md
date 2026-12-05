@@ -48,7 +48,10 @@
 - Rows: cover 40×56, title, series + issue, page count, status marker.
 - Selection rail on the left edge, not a full blue fill.
 - Footer: `N selected · M hidden` and a rescan button.
-- Optional second pane via `View → Second list`; both panes share selection.
+- Dual-list mode: off, left/right, or top/bottom. Both lists render the same
+  stable-ID order with independent scroll positions; selection is shared.
+- Drag a row before another row, in either list, to reorder. A footer drop zone
+  moves the dragged set to the end. Manual order is updated immediately.
 
 ### Detail workspace
 
