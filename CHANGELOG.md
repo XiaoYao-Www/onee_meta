@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.0.2 — Multiline summaries and correct Review diffs
+
+- Summary, Notes and Review fields are now true multiline editors: Enter inserts
+  a line break, Up/Down move between lines, Home/End work per line, and paste
+  preserves line breaks.
+- **Fixed Review over-reporting**: single-book editing used to send all 40
+  schema fields to Review even when only one field changed. Review now shows and
+  writes only fields whose value differs from the selected book.
+- Enter in a single-line field is consumed instead of opening the Reader;
+  Up/Down in a focused field no longer changes the library selection.
+- Multi-select choice labels no longer expose the raw `{保留}` token.
+- Added a unit test for multiline line ranges.
+
 ## 3.0.1 — Fix DPI content/viewport mismatch
 
 - Fixed the root layout dividing GPUI's already-logical viewport by the monitor scale factor again, which painted a 1280×840 window at 853×560 and left empty space at the right and bottom at 150% DPI.

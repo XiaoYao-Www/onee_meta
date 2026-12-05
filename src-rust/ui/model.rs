@@ -347,6 +347,11 @@ impl EditorDrafts {
                     updates.insert((*key).to_owned(), String::new());
                 }
                 DraftMode::Value => {
+                    if !self.multi
+                        && field.value == self.initial.get(*key).map(String::as_str).unwrap_or("")
+                    {
+                        continue;
+                    }
                     let value = field.value.trim_end().to_owned();
                     if !is_keep(&value) {
                         updates.insert((*key).to_owned(), value);
@@ -466,5 +471,10 @@ mod tests {
         assert!(!drafts.is_dirty());
         drafts.set("Title", "Changed");
         assert!(drafts.is_dirty());
+        assert_eq!(
+            drafts.updates().get("Title").map(String::as_str),
+            Some("Changed")
+        );
+        assert_eq!(drafts.updates().len(), 1);
     }
 }

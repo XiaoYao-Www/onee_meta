@@ -66,6 +66,9 @@ Every component must be implemented in `src-rust/ui/components/` and must use
 - Row gap 8, section gap 24.
 - Dirty marker is a 6px accent dot plus "未儲存" tooltip, not color alone.
 - Validation messages inline, under the field.
+- Multiline fields (Summary, Notes, Review) use a true multi-row editor, minimum
+  104px high, grow with content, preserve line breaks, and bind Enter to a
+  newline instead of the Reader.
 
 ## ReviewChangesDialog
 

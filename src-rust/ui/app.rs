@@ -160,8 +160,18 @@ impl OneeMetaApp {
                 FieldKind::Multiline => "",
                 _ => "",
             };
+            let multiline = matches!(spec.kind, FieldKind::Multiline);
             let input = cx.new(|cx| {
-                crate::input::TextInput::new(placeholder, rgb(0xF1EEE7).into(), px(13.), cx)
+                if multiline {
+                    crate::input::TextInput::new_multiline(
+                        placeholder,
+                        rgb(0xF1EEE7).into(),
+                        px(13.),
+                        cx,
+                    )
+                } else {
+                    crate::input::TextInput::new(placeholder, rgb(0xF1EEE7).into(), px(13.), cx)
+                }
             });
             cx.subscribe(
                 &input,
@@ -587,6 +597,8 @@ impl OneeMetaApp {
                 .map(|option| {
                     if option.is_empty() {
                         "清除".to_owned()
+                    } else if *option == "{保留}" {
+                        "保留原值（不改動）".to_owned()
                     } else {
                         (*option).to_owned()
                     }
@@ -1814,23 +1826,35 @@ impl OneeMetaApp {
                     .into_any_element()
             }
             _ => {
-                let height = if matches!(spec.kind, FieldKind::Multiline) {
-                    64.
-                } else {
-                    CONTROL
-                };
                 let input = self
                     .editors
                     .get(spec.key)
                     .cloned()
                     .expect("editor input exists");
-                let mut shell = field_shell(theme, height)
-                    .when(error.is_some(), |this| this.border_color(rgb(theme.danger)))
-                    .child(input);
                 if matches!(spec.kind, FieldKind::Multiline) {
-                    shell = shell.items_start().pt(px(SPACE_2));
+                    div()
+                        .w_full()
+                        .min_h(px(104.))
+                        .px(px(SPACE_2))
+                        .py(px(SPACE_2))
+                        .rounded(px(RADIUS_SM))
+                        .bg(rgb(theme.canvas))
+                        .border_1()
+                        .border_color(rgb(if error.is_some() {
+                            theme.danger
+                        } else {
+                            theme.border
+                        }))
+                        .flex()
+                        .items_start()
+                        .child(input)
+                        .into_any_element()
+                } else {
+                    field_shell(theme, CONTROL)
+                        .when(error.is_some(), |this| this.border_color(rgb(theme.danger)))
+                        .child(input)
+                        .into_any_element()
                 }
-                shell.into_any_element()
             }
         };
 
@@ -1869,7 +1893,13 @@ impl OneeMetaApp {
             .child(label)
             .child(
                 div()
-                    .w(px((self.window_width * 0.32).max(180.)))
+                    .w(px((self.window_width
+                        * if matches!(spec.kind, FieldKind::Multiline) {
+                            0.55
+                        } else {
+                            0.32
+                        })
+                    .max(180.)))
                     .flex_none()
                     .min_w(px(0.))
                     .flex()
